@@ -1,0 +1,59 @@
+---
+
+- name: Nginx install
+  become: true
+  hosts: workers
+  tasks:
+    - name: update apt cache
+      apt:
+        update_cache: yes
+
+
+    - name: install nginx
+      apt:
+        name: nginx
+        state: present
+    - name: start and enable Nginx
+      systemd:
+        name: nginx
+        state: started
+        enabled: yes  
+    - name: create cutom index.html
+      copy:
+        content: |
+          < !DOCTYPE html>
+          <html>
+          <head>
+            <title> Welcome to {{ ansible_hostname }}</title>
+          </head>
+          <body>
+            <h1> Nginx on {{ ansible_hostname }} </h1>
+            <p> Server IP: {{ ansible_default_ipv4.address }}</p>
+              <p>Installed via Ansible</p>
+          </body>
+          </html>
+        dest: /var/www/html/index.html
+        mode: '0644'
+
+    - name: Configure firewall for Nginx
+      ufw:
+        rule: allow
+        name: 'Nginx Full'
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Test Nginx configuration
+      command: nginx -t
+      register: nginx_test
+
+    - name: Display Nginx test result
+      debug:
+        msg: "Nginx configuration test: {{ nginx_test.stdout }}"
+
+    - name: Get Nginx service status
+      command: systemctl is-active nginx
+      register: nginx_status
+
+    - name: Display Nginx status
+      debug:
+        msg: "Nginx service status: {{ nginx_status.stdout }}"      
+             

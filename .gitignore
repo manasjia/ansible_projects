@@ -1,0 +1,12 @@
+# Sensitive files
+*.pem
+*.key
+inventory.ini
+ansible.cfg
+
+# Logs and temp files
+*.log
+*.retry
+.ansible/
+*.swp
+*~

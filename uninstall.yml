@@ -1,0 +1,79 @@
+---
+- name: Uninstall Nginx from non-worker nodes
+  hosts: all:!workers
+  become: yes
+  tasks:
+    - name: Check if Nginx is installed
+      shell: apt list --installed 2>/dev/null | grep nginx || echo "not found"
+      register: nginx_check
+      ignore_errors: yes
+      changed_when: false
+
+    - name: Display Nginx status
+      debug:
+        msg: "Nginx packages found: {{ nginx_check.stdout_lines }}"
+      when: nginx_check.stdout != "not found"
+
+    - name: Stop Nginx service
+      systemd:
+        name: nginx
+        state: stopped
+      ignore_errors: yes
+      when: nginx_check.stdout != "not found"
+
+    - name: Disable Nginx service
+      systemd:
+        name: nginx
+        enabled: no
+      ignore_errors: yes
+      when: nginx_check.stdout != "not found"
+
+    - name: Remove Nginx packages
+      apt:
+        name:
+          - nginx
+          - nginx-common
+          - nginx-core
+        state: absent
+        purge: yes
+      when: nginx_check.stdout != "not found"
+
+    - name: Remove Nginx configuration directories
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/nginx
+        - /var/www/html
+        - /var/log/nginx
+        - /usr/share/nginx
+      when: nginx_check.stdout != "not found"
+
+    - name: Remove Nginx user (if exists)
+      user:
+        name: www-data
+        state: absent
+        remove: yes
+      ignore_errors: yes
+      when: nginx_check.stdout != ""
+
+    - name: Clean up package cache
+      apt:
+        autoremove: yes
+        autoclean: yes
+
+    - name: Verify Nginx removal
+      shell: apt list --installed 2>/dev/null | grep nginx || echo "not found"
+      register: nginx_verify
+      ignore_errors: yes
+      changed_when: false
+
+    - name: Display removal status
+      debug:
+        msg: "Nginx successfully removed"
+      when: nginx_verify.stdout == "not found"
+
+    - name: Display if Nginx still exists
+      debug:
+        msg: "Nginx packages still found: {{ nginx_verify.stdout_lines }}"
+      when: nginx_verify.stdout != "not found"
